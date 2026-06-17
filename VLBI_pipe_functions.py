@@ -2801,150 +2801,308 @@ def angsep(ra1,dec1,ra2rad,dec2rad):
 	return rad
 	
 def primary_beam_correction(msfile,prefix,params,msinfo):
-	"""Generate per-antenna primary-beam correction table using uv-corr model."""
-	func_name = inspect.stack()[0][3]
-	import vex
-	cb = casatools.calibrater()
-	tb = casatools.table()
-	qa = casatools.quanta()
-	cwd = params['global']['cwd']
+    """Generate per-antenna primary-beam correction table using uv-corr model."""
+    func_name = inspect.stack()[0][3]
+    import vex
+    import re
+    cb = casatools.calibrater()
+    tb = casatools.table()
+    qa = casatools.quanta()
+    cwd = params['global']['cwd']
 
-	#save_json(filename='%s/%s_msinfo.json'%(params['global']['cwd'],prefix), array=get_ms_info('%s/%s_presplit.ms'%(params['global']['cwd'],prefix)), append=False)
-	#msinfo = load_json('%s/%s_msinfo.json'%(params['global']['cwd'],prefix))
-	nspw = msinfo['SPECTRAL_WINDOW']['nspws']
-	npol = msinfo['SPECTRAL_WINDOW']['npol']
-	if npol > 2:
-		npol=2
-	nants = len(msinfo['ANTENNAS']['anttoID'])
-	calibrators = np.unique(params['global']['fringe_finders']+params['global']['phase_calibrators'])
+    nspw = msinfo['SPECTRAL_WINDOW']['nspws']
+    npol = msinfo['SPECTRAL_WINDOW']['npol']
+    if npol > 2:
+        npol=2
+    nants = len(msinfo['ANTENNAS']['anttoID'])
+    calibrators = np.unique(params['global']['fringe_finders']+params['global']['phase_calibrators'])
 
+    tb.open(msfile+'/ANTENNA')
+    ant_name = tb.getcol('NAME')
+    pb_freq = tb.getcol('PB_FREQ')
+    pb_model = tb.getcol('PB_MODEL')
+    pb_params = list(tb.getcol('PB_PARAM'))
+    pb_squint = list(tb.getcol('PB_SQUINT'))
+    tb.close()
+    
+    pb_parameters = {}
+    for i,j in enumerate(ant_name):
+        pb_parameters[j] = {'freq':pb_freq[i],'model':pb_model[i],
+                           'params':np.array(pb_params[i].split(',')).astype(float),
+                           'squint':np.array(pb_squint[i].split(',')).astype(float)}
 
-	tb.open(msfile+'/ANTENNA')
-	ant_name = tb.getcol('NAME')
-	pb_freq = tb.getcol('PB_FREQ')
-	pb_model = tb.getcol('PB_MODEL')
-	pb_params = list(tb.getcol('PB_PARAM'))
-	pb_squint = list(tb.getcol('PB_SQUINT'))
-	tb.close()
-	pb_parameters = {}
-	for i,j in enumerate(ant_name):
-		pb_parameters[j] = {'freq':pb_freq[i],'model':pb_model[i],'params':np.array(pb_params[i].split(',')).astype(float),'squint':np.array(pb_squint[i].split(',')).astype(float)}
+    if params['apply_to_all']['pbcor']['implementation'] == 'uvcorr':
+        rmdirs(['%s/%s.pbcor'%(cwd,prefix)])
 
-	if params['apply_to_all']['pbcor']['implementation'] == 'aproject':
-		casalog.post(priority="SEVERE",origin=func_name,message='IDG not implemented just yet')
-		sys.exit()
-	elif params['apply_to_all']['pbcor']['implementation'] == 'aprojectdiff':
-		casalog.post(priority="SEVERE",origin=func_name,message='IDG differential not implemented just yet')
-		sys.exit()
-	elif params['apply_to_all']['pbcor']['implementation'] == 'uvcorr':
-		rmdirs(['%s/%s.pbcor'%(cwd,prefix)])
+        if params['apply_to_all']['pbcor']['vex_file'] == '':
+            # Use hardcoded pointing centre
+            tbnrows = nspw*nants
+            run_vex = False
+        else:
+            run_vex = True
+            # Load pointing centres from text file
+            pointing_file = params['apply_to_all']['pbcor'].get('pointing_map', '')
+            if pointing_file == '':
+                casalog.post(origin=func_name,
+                           message='No pointing_map specified, falling back to VEX file',
+                           priority='WARN')
+                if os.path.exists(params['apply_to_all']['pbcor']['vex_file']) == False:
+                    casalog.post(origin=func_name,
+                               message='Vex file %s does not exist, please correct'%params['apply_to_all']['pbcor']['vex_file'],
+                               priority='SEVERE')
+                    sys.exit()
+                else:
+                    vex_params = vex.Vex(params['apply_to_all']['pbcor']['vex_file'])
+                    scans = vex_params.sched
+                    source = vex_params.source
+                    
+                    # Parse $POINTING section to get pointing centres
+                    pointing_centres = {}
+                    if hasattr(vex_params, 'pointing'):
+                        for p in vex_params.pointing:
+                            if 'ref' in p and '$SOURCE' in p['ref']:
+                                source_name = p['ref']['$SOURCE']
+                                if 'pointing_center' in p:
+                                    pc = p['pointing_center'].split(',')
+                                    pointing_centres[source_name] = {
+                                        'ra': pc[0].strip(),
+                                        'dec': pc[1].strip()
+                                    }
+                                    casalog.post(origin=func_name, 
+                                               message=f'Found pointing centre for {source_name}: {pc[0].strip()}, {pc[1].strip()}',
+                                               priority='INFO')
+            else:
+                # Read pointing centres from text file
+                casalog.post(origin=func_name,
+                           message=f'Reading pointing centres from {pointing_file}',
+                           priority='INFO')
+                
+                if not os.path.exists(pointing_file):
+                    casalog.post(origin=func_name,
+                               message=f'Pointing file {pointing_file} does not exist',
+                               priority='SEVERE')
+                    sys.exit()
+                
+                pointing_centres = {}
+                with open(pointing_file, 'r') as f:
+                    for line in f:
+                        # Skip empty lines and comments
+                        line = line.strip()
+                        if not line or line.startswith('#'):
+                            continue
+                        
+                        # Remove any trailing commas or extra spaces
+                        line = line.rstrip(',')
+                        
+                        # Try comma-separated format first
+                        if ',' in line:
+                            parts = [p.strip() for p in line.split(',')]
+                            if len(parts) >= 3:
+                                source_name = parts[0]
+                                ra = parts[1]
+                                dec = parts[2]
+                                pointing_centres[source_name] = {
+                                    'ra': ra,
+                                    'dec': dec
+                                }
+                                casalog.post(origin=func_name,
+                                           message=f'Loaded pointing centre for {source_name}: {ra}, {dec}',
+                                           priority='INFO')
+                                continue
+                        
+                        # Try space-separated format as fallback
+                        parts = line.split()
+                        if len(parts) >= 3:
+                            source_name = parts[0]
+                            ra = parts[1]
+                            dec = parts[2]
+                            pointing_centres[source_name] = {
+                                'ra': ra,
+                                'dec': dec
+                            }
+                            casalog.post(origin=func_name,
+                                       message=f'Loaded pointing centre for {source_name}: {ra}, {dec}',
+                                       priority='INFO')
+                        else:
+                            casalog.post(origin=func_name,
+                                       message=f'Skipping malformed line in pointing file: {line}',
+                                       priority='WARN')
+                
+                if len(pointing_centres) == 0:
+                    casalog.post(origin=func_name,
+                               message='No pointing centres loaded from file',
+                               priority='SEVERE')
+                    sys.exit()
+                
+                # Load VEX file to get scan schedule
+                if os.path.exists(params['apply_to_all']['pbcor']['vex_file']) == False:
+                    casalog.post(origin=func_name,
+                               message='Vex file %s does not exist, please correct'%params['apply_to_all']['pbcor']['vex_file'],
+                               priority='SEVERE')
+                    sys.exit()
+                else:
+                    vex_params = vex.Vex(params['apply_to_all']['pbcor']['vex_file'])
+                    scans = vex_params.sched
+                    source = vex_params.source
+            
+            # Build mapping for offset sources to their pointing centres
+            # Extract pointing center from source name using regex pattern: {letters}{number}_{something}
+            source_to_pointing = {}
+            for src in source.keys():
+                # First check: is this already a pointing center name? (e.g., "P30", "P27")
+                if src in pointing_centres:
+                    source_to_pointing[src] = src
+                    # Don't log for known pointing centers to reduce noise
+                    continue
+                
+                # Second check: try to extract pointing center from pattern like "AP30_117"
+                match = re.match(r'^[A-Z]+(\d+)_', src)
+                if match:
+                    pointing_number = match.group(1)
+                    pointing_center = f'P{pointing_number}'
+                    source_to_pointing[src] = pointing_center
+                    casalog.post(origin=func_name,
+                                message=f'Mapped {src} -> {pointing_center}',
+                                priority='INFO')
+                else:
+                    # Fallback: use the source name itself
+                    source_to_pointing[src] = src
+                    casalog.post(origin=func_name,
+                                message=f'Could not extract pointing center from {src}, using {src}',
+                                priority='WARN')
+            
+            # Filter to only target scans (not calibrators)
+            re_sched = []
+            for i in range(len(scans)):
+                if scans[i]['source'] not in calibrators:
+                    re_sched.append(scans[i])
+            
+            tbnrows = nspw*nants*len(re_sched)
 
-		if params['apply_to_all']['pbcor']['vex_file'] == '':
-			tbnrows = nspw*nants
-			run_vex = False
-		else:
-			run_vex = True
-			if os.path.exists(params['apply_to_all']['pbcor']['vex_file']) == False:
-				casalog.post(origin=func_name,message='Vex file %s does not exist, please correct'%params['apply_to_all']['pbcor']['vex_file'],priority='SEVERE')
-				sys.exit()
-			else:
-				vex_params = vex.Vex(params['apply_to_all']['pbcor']['vex_file'])
-				scans = vex_params.sched
-				source = vex_params.source
-				re_sched = []
-				for i in range(len(scans)):
-					if scans[i]['source'] not in calibrators:
-						re_sched.append(scans[i])
-					else:
-						pass
-				tbnrows = nspw*nants*len(re_sched)
+        targets=[]
+        for i in msinfo['FIELD']['fieldtoID'].keys():
+            if i not in calibrators:
+                targets.append(i)
+        
+        tb = casatools.table()
+        tb.open(msfile+'/FIELD')
+        radec = tb.getcol('PHASE_DIR').T
+        fie = tb.getcol('NAME')
+        target = {}
+        for i in targets:
+            target[i] = radec[np.where(fie==i)[0][0]].squeeze()
+        
+        if len(target) == 1:
+            radec_target = target[targets[0]]
+        else:
+            casalog.post(origin=func_name,message='Multiple targets .. it will mess up at the moment',priority='SEVERE')
+            sys.exit()
 
-		targets=[]
-		for i in msinfo['FIELD']['fieldtoID'].keys():
-			if i not in calibrators:
-				targets.append(i)
-		tb = casatools.table()
-		tb.open(msfile+'/FIELD')
-		radec = tb.getcol('PHASE_DIR').T
-		fie = tb.getcol('NAME')
-		target = {}
-		for i in targets:
-			target[i] = radec[np.where(fie==i)[0][0]].squeeze()
-		if len(target) == 1:
-				radec_target = target[targets[0]]
-		else:
-			casalog.post(origin=func_name,message='Multiple targets .. it will mess up at the moment',priority='SEVERE')
-			sys.exit()
-
-
-		if run_vex == False:
-			casalog.post(origin=func_name,message='Non-vex implementation not written yet',priority='SEVERE')
-			IDtoant = msinfo['ANTENNAS']['IDtoant']
-			offset = angsep(params['apply_to_all']['pbcor']['pointing_centre'][0],params['apply_to_all']['pbcor']['pointing_centre'][1],radec_target[0],radec_target[1])
-			antenna_list = list(msinfo['ANTENNAS']['anttoID'].values())
-			for k in range(msinfo['SPECTRAL_WINDOW']['nspws']):
-				atten = []
-				for j in antenna_list:
-					obs_freq = msinfo['SPECTRAL_WINDOW']['freq_range'][0] + ((float(k)+1.0)-0.5)*msinfo['SPECTRAL_WINDOW']['spw_bw']
-					attenuation = pb_model_uvcorr(parameters=pb_parameters[IDtoant[str(j)]]['params'],model=pb_parameters[IDtoant[str(j)]]['model'], obs_freq=obs_freq,angsep=offset)
-					atten.append(attenuation)
-				gencal(vis=msfile, caltable='%s/%s.pbcor'%(cwd,prefix), caltype='amp', antenna=','.join(str(e) for e in antenna_list), spw='%d'%k, parameter=atten)
-		else:
-			cb.open(msfile,False,False,False)
-			cb.createcaltable('%s/%s.pbcor'%(cwd,prefix), 'Complex', 'G Jones', True)
-			cb.close()
-			TIME = np.empty(tbnrows)
-			FIELD_ID = np.zeros(tbnrows)
-			SPECTRAL_WINDOW_ID = np.empty(tbnrows)
-			ANTENNA1 = np.empty(tbnrows)
-			ANTENNA2 = np.zeros(tbnrows)
-			INTERVAL = np.zeros(tbnrows)
-			OBSERVATION_ID = np.zeros(tbnrows)
-			CPARAM = np.empty((npol,1,tbnrows),dtype=complex)
-			PARAMERR = np.ones((npol,1,tbnrows))
-			FLAG = np.zeros((npol,1,tbnrows))
-			SNR =  np.ones((npol,1,tbnrows))
-			WEIGHT = np.empty(tbnrows)
-			runc=0
-			for i in range(len(re_sched)):
-				## get scan lengths and times
-				scan_l = []
-				for j in re_sched[i]['scan'].keys():
-					scan_l.append(re_sched[i]['scan'][j]['scan_sec'])
-				scan_l = np.average(scan_l)/2./3600.
-				time = (re_sched[i]['mjd_floor'] + (re_sched[i]['start_hr']+scan_l) / 24.)
-				q = qa.quantity('%s d'%time)
-				time = qa.convert(q,'s')['value']
-
-				radec_teles = source[re_sched[i]['source']]
-				offset = angsep(radec_teles['ra'],radec_teles['dec'],radec_target[0],radec_target[1])
-
-				## get pb_params
-				IDtoant = msinfo['ANTENNAS']['IDtoant']
-				for j in list(msinfo['ANTENNAS']['anttoID'].values()):
-					for k in range(msinfo['SPECTRAL_WINDOW']['nspws']):
-						obs_freq = msinfo['SPECTRAL_WINDOW']['freq_range'][0] + ((k+1)-0.5)*msinfo['SPECTRAL_WINDOW']['spw_bw']
-						attenuation = pb_model_uvcorr(parameters=pb_parameters[IDtoant[str(j)]]['params'],model=pb_parameters[IDtoant[str(j)]]['model'], obs_freq=obs_freq,angsep=offset)
-						ANTENNA1[runc] = int(j)
-						SPECTRAL_WINDOW_ID[runc] = int(k)
-						TIME[runc] = time
-						CPARAM[:,:,runc] = attenuation+0j
-						runc+=1
-
-			tb.open('%s/%s.pbcor'%(cwd,prefix),nomodify=False)
-			tb.addrows(tbnrows)
-			tb.putcol('TIME',TIME)
-			tb.putcol('CPARAM',CPARAM)
-			tb.putcol('PARAMERR',PARAMERR)
-			tb.putcol('FLAG',FLAG)
-			tb.putcol('SNR',SNR)
-			tb.putcol('ANTENNA1',ANTENNA1)
-			tb.putcol('ANTENNA2',ANTENNA2)
-			tb.putcol('SPECTRAL_WINDOW_ID',SPECTRAL_WINDOW_ID)
-			tb.putcol('FIELD_ID',FIELD_ID)
-			tb.close()
-	return '%s/%s.pbcor'%(cwd,prefix)
-
+        if run_vex == False:
+            # Use hardcoded pointing centre (existing code)
+            IDtoant = msinfo['ANTENNAS']['IDtoant']
+            offset = angsep(params['apply_to_all']['pbcor']['pointing_centre'][0],
+                           params['apply_to_all']['pbcor']['pointing_centre'][1],
+                           radec_target[0], radec_target[1])
+            antenna_list = list(msinfo['ANTENNAS']['anttoID'].values())
+            for k in range(msinfo['SPECTRAL_WINDOW']['nspws']):
+                atten = []
+                for j in antenna_list:
+                    obs_freq = msinfo['SPECTRAL_WINDOW']['freq_range'][0] + ((float(k)+1.0)-0.5)*msinfo['SPECTRAL_WINDOW']['spw_bw']
+                    attenuation = pb_model_uvcorr(parameters=pb_parameters[IDtoant[str(j)]]['params'],
+                                                 model=pb_parameters[IDtoant[str(j)]]['model'],
+                                                 obs_freq=obs_freq, angsep=offset)
+                    atten.append(attenuation)
+                gencal(vis=msfile, caltable='%s/%s.pbcor'%(cwd,prefix),
+                      caltype='amp', antenna=','.join(str(e) for e in antenna_list),
+                      spw='%d'%k, parameter=atten)
+        else:
+            # Create caltable with time-variable pointing centres
+            cb.open(msfile,False,False,False)
+            cb.createcaltable('%s/%s.pbcor'%(cwd,prefix), 'Complex', 'G Jones', True)
+            cb.close()
+            
+            TIME = np.empty(tbnrows)
+            FIELD_ID = np.zeros(tbnrows)
+            SPECTRAL_WINDOW_ID = np.empty(tbnrows)
+            ANTENNA1 = np.empty(tbnrows)
+            ANTENNA2 = np.zeros(tbnrows)
+            INTERVAL = np.zeros(tbnrows)
+            OBSERVATION_ID = np.zeros(tbnrows)
+            CPARAM = np.empty((npol,1,tbnrows),dtype=complex)
+            PARAMERR = np.ones((npol,1,tbnrows))
+            FLAG = np.zeros((npol,1,tbnrows))
+            SNR =  np.ones((npol,1,tbnrows))
+            
+            runc=0
+            for i in range(len(re_sched)):
+                source_name = re_sched[i]['source']
+                
+                # Determine which pointing centre to use for this source
+                pointing_source = source_to_pointing.get(source_name, source_name)
+                
+                # Get the pointing centre coordinates
+                if pointing_source in pointing_centres:
+                    # Use pointing centre from loaded data
+                    radec_teles = pointing_centres[pointing_source]
+                    casalog.post(origin=func_name,
+                                message=f'Source {source_name} using pointing centre from {pointing_source}: {radec_teles["ra"]}, {radec_teles["dec"]}',
+                                priority='INFO')
+                elif pointing_source in source:
+                    # Fall back to source coordinates
+                    radec_teles = source[pointing_source]
+                    casalog.post(origin=func_name,
+                                message=f'Source {source_name} using source coordinates from {pointing_source}: {radec_teles["ra"]}, {radec_teles["dec"]}',
+                                priority='INFO')
+                else:
+                    casalog.post(origin=func_name,
+                                message=f'WARNING: No coordinates found for {source_name}, skipping',
+                                priority='WARN')
+                    continue
+                
+                # Calculate offset between pointing centre and target field centre
+                offset = angsep(radec_teles['ra'], radec_teles['dec'],
+                               radec_target[0], radec_target[1])
+                
+                # Get scan time (middle of scan)
+                scan_l = []
+                for j in re_sched[i]['scan'].keys():
+                    scan_l.append(re_sched[i]['scan'][j]['scan_sec'])
+                scan_l = np.average(scan_l)/2./3600.
+                time = (re_sched[i]['mjd_floor'] + (re_sched[i]['start_hr']+scan_l) / 24.)
+                q = qa.quantity('%s d'%time)
+                time = qa.convert(q,'s')['value']
+                
+                # Get antenna list and calculate attenuation per antenna/SPW
+                IDtoant = msinfo['ANTENNAS']['IDtoant']
+                for j in list(msinfo['ANTENNAS']['anttoID'].values()):
+                    for k in range(msinfo['SPECTRAL_WINDOW']['nspws']):
+                        obs_freq = msinfo['SPECTRAL_WINDOW']['freq_range'][0] + ((k+1)-0.5)*msinfo['SPECTRAL_WINDOW']['spw_bw']
+                        attenuation = pb_model_uvcorr(parameters=pb_parameters[IDtoant[str(j)]]['params'],
+                                                     model=pb_parameters[IDtoant[str(j)]]['model'],
+                                                     obs_freq=obs_freq, angsep=offset)
+                        ANTENNA1[runc] = int(j)
+                        SPECTRAL_WINDOW_ID[runc] = int(k)
+                        TIME[runc] = time
+                        CPARAM[:,:,runc] = attenuation+0j
+                        runc += 1
+            
+            # Write the caltable
+            tb.open('%s/%s.pbcor'%(cwd,prefix), nomodify=False)
+            tb.addrows(tbnrows)
+            tb.putcol('TIME',TIME)
+            tb.putcol('CPARAM',CPARAM)
+            tb.putcol('PARAMERR',PARAMERR)
+            tb.putcol('FLAG',FLAG)
+            tb.putcol('SNR',SNR)
+            tb.putcol('ANTENNA1',ANTENNA1)
+            tb.putcol('ANTENNA2',ANTENNA2)
+            tb.putcol('SPECTRAL_WINDOW_ID',SPECTRAL_WINDOW_ID)
+            tb.putcol('FIELD_ID',FIELD_ID)
+            tb.close()
+    
+    return '%s/%s.pbcor'%(cwd,prefix)
+    
 def pb_model_uvcorr(parameters,model,obs_freq,angsep):
 	"""Compute primary beam attenuation factor for UV correction models."""
 	from scipy import constants as c

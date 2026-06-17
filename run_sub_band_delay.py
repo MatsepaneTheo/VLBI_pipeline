@@ -53,7 +53,7 @@ for i in range(len(params['sub_band_delay']['select_calibrators'])):
 	flagdata(vis=msfile,
 		 mode='tfcrop',
 		 field=fields,
-		 datacolumn='corrected',
+		 datacolumn='data', # Changed from corrected to data
 		 combinescans=False,
 		 winsize=3,
 		 timecutoff=4.5,

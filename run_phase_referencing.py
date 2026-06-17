@@ -101,7 +101,7 @@ for i in range(len(fields)):
 	flagdata(vis=msfile,
 			mode='tfcrop',
 			field=','.join(fields[i]),
-			datacolumn='residual',
+            datacolumn='corrected', #changed from residual
 			combinescans=False,
 			winsize=3,
 			timecutoff=5.0,
@@ -133,6 +133,7 @@ for i in range(len(fields)):
 				fringefit(vis=msfile,
 						caltable=caltable,
 						field=','.join(fields[i]),
+                        #timerange=params['phase_referencing']['timerange'], # added this line
 						solint=params['phase_referencing']['sol_interval'][i][j],
 						zerorates=False,
 						niter=params['phase_referencing']['fringe_niter'],
@@ -184,6 +185,7 @@ for i in range(len(fields)):
 			gaincal(vis=msfile,
 					caltable=caltable,
 					field=','.join(fields[i]),
+                    #timerange=params['phase_referencing']['timerange'], # added this line
 					solint=params['phase_referencing']['sol_interval'][i][j],
 					calmode=calmode,
 					solnorm=True,

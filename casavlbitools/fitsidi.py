@@ -429,7 +429,7 @@ def append_tsys(antabfile, idifiles):
         # Attempt to use the new interfaces available in PyFITS 3.1.x
         # and later.  The old interfaces are still available, but
         # generate warnings that say they're deprecated.
-        header['EXTNAME'] = 'SYSTEM_TEMPERATURE'
+        header.update('EXTNAME', 'SYSTEM_TEMPERATURE')
         header['EXTVER'] = 1
         header['TABREV'] = 1
         header['OBSCODE'] = idi.obscode

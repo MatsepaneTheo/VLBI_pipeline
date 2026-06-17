@@ -1,48 +1,49 @@
 {
     "global":{
-        "project_code"      :  "eg078b",
-        "cwd"               :  "/home/jradcliffe5/scratch/EG078B",
-        "vlbipipe_path"     :  "vlbi_pipeline",
+        "project_code"      :  "em164a",
+        "cwd"               :  "/idia/projects/vlbi-lh/evn/EM164/A/Theo",
+        "vlbipipe_path"     :  "/idia/projects/vlbi-lh/evn/EM164/VLBI_pipeline",
         "job_manager"       :  "slurm",
         "HPC_project_code"  :  "",
-        "default_partition" :  "saphrapid_himem",
-        "default_walltime"  :  "6:00:00",
-        "default_nodes"     :     1,
-        "default_cpus"      :    12,
-        "default_mpiprocs"  :    12,
-        "default_mem"       :   "50G",
+        "default_partition" :  "Main",
+        "default_walltime"  :  "0-15:00:00",
+        "default_nodes"     :    1,
+        "default_cpus"      :    3,
+        "default_mpiprocs"  :    1,
+        "default_mem"       :  "36G",
         "default_nodetype"  :  "haswell_reg",
-        "email_progress"    :  "jack.f.radcliffe@gmail.com",
-        "mpicasapath"       :  "/home/jradcliffe5/scratch/EG078B/casa-6.6.5-31-py3.10.el8/bin/mpicasa --oversubscribe",
-        "casapath"          :  "/home/jradcliffe5/scratch/EG078B/casa-6.6.5-31-py3.10.el8/bin/casa --nologger --log2term -c",
-        "singularity"       :  false,
-        "AOflag_command"    : ["/Users/jackradcliffe/Documents/anaconda3/envs/aoflag/bin/aoflagger"],
+        "email_progress"    :  "u21852155@tuks.co.za",
+        "mpicasapath"       :  "/usr/bin/mpirun",
+        "casapath"          :  "/software/astro/containers/casa-stable-latest.sif casa --nologger --log2term -c",
+        "singularity"       :  true,
+        "AOflag_command"    : [""],
         "wsclean_command"   : ["/usr/bin/wsclean"],
         "fitsidi_files"     : ["auto"],
-        "fitsidi_path"      :  "data/phscal",
-        "refant"            : ["EF","SR","O8","WB","T6","IR","TR","SV","BD","JB","ZC","DA","PI","KN","JM","UR","DE","CM","HH"],
-        "fringe_finders"    : ["DA193","3C345"],
-        "phase_calibrators" : ["J1241+602","J1234+619"],
-        "targets"           : ["HDFC0155"],
-        "use_initial_model" : {},
-        "do_parang"         :  true
+        "fitsidi_path"      :  "/idia/projects/vlbi-lh/evn/EM164/A/raw_uv/calibrators",
+        "refant"            : ["EF","JB","WB","MC","O8","T6","UR","TR","CM","DA","KN","PI","DE"],
+        "fringe_finders"    : ["4C39.25","3C345"],
+        "phase_calibrators" : ["J1037+5711"],
+        "targets"           : ["AP30_000","AP39_004"],
+        "do_parang"         :  true,
+        "use_initial_model" : {}
     },
     "prepare_data":{
-        "replace_antab"     : false,
+        "replace_antab"     : true,
         "antab_file"        :  "auto",
         "flag_file"         :  "auto",
+        "gaincurve_type"    : "append",
         "gaincurve":{
-            "prep_type"     : "convert",
-            "min_elevation" :   0.0,
+            "prep_type"     : "append",
+            "min_elevation" :  0.0,
             "max_elevation" :  90.0
         },
         "hpc_options":{
-            "partition"     :  "default",
-            "walltime"      :  "default",
-            "nodes"         :    -1,
-            "cpus"          :    -1,
-            "mpiprocs"      :    -1,
-            "mem"           :    -1,
+            "partition"     :  "Main",
+            "walltime"      :  "0-00:15:00",
+            "nodes"         :    1,
+            "cpus"          :    1,
+            "mpiprocs"      :    1,
+            "mem"           :  "8G",
             "nodetype"      :  "default"
         }
     },
@@ -52,12 +53,12 @@
         "remove_idi"        :  true,
         "make_backup"       :  true,
         "hpc_options":{
-            "partition"     :  "default",
-            "walltime"      :  "default",
-            "nodes"         :    -1,
-            "cpus"          :    -1,
-            "mpiprocs"      :    -1,
-            "mem"           :    -1,
+            "partition"     :  "Main",
+            "walltime"      :  "0-00:20:00",
+            "nodes"         :    1,
+            "cpus"          :    1,
+            "mpiprocs"      :    1,
+            "mem"           :  "32G",
             "nodetype"      :  "default"
         }
     },
@@ -65,33 +66,33 @@
         "separationaxis"    :  "scan",
         "numsubms"          :  "auto",
         "hpc_options":{
-            "partition"     :  "default",
-            "walltime"      :  "default",
-            "nodes"         :    -1,
-            "cpus"          :    -1,
-            "mpiprocs"      :    -1,
-            "mem"           :    -1,
+            "partition"     :  "Main",
+            "walltime"      :  "0-01:00:00",
+            "nodes"         :    1,
+            "cpus"          :    4,
+            "mpiprocs"      :    1,
+            "mem"           :  "24G",
             "nodetype"      :  "default"
         }
     },
     "apriori_cal":{
+        "do_eops"           : false,
         "correlator"        :  "default",
         "cal_weights"       :  true,
         "accor_options":{
             "solint"        :  "30s",
-            "smooth"        :  true,
+            "smooth"        :  false,
             "smoothtime"    : 180.0,
             "interp"        : "linear"
         },
         "do_observatory_flg": true,
-        "do_eops"           : false,
         "make_gaincurve"    : true,
         "tsys_options":{
             "interp_flags"  :  true,
-            "algorithm"     :  "",
+            "algorithm"     :  "smooth",
             "smooth_type"   :  "mean",
-            "smooth_time"   :  20,
-            "filt_outlierSN": [2.5,2.0],
+            "smooth_time"   :  1600,
+            "outlier_SN"    : [2.5,2.5],
             "filt_jump_pc"  :  20,
             "interp"        : "linear,linear"
         },
@@ -100,22 +101,22 @@
             "ionex_type"    : "final"
         },
         "hpc_options":{
-            "partition"     :  "default",
-            "walltime"      :  "default",
-            "nodes"         :   -1,
-            "cpus"          :   -1,
-            "mpiprocs"      :   -1,
-            "mem"           :   -1,
+            "partition"     :  "Main",
+            "walltime"      :  "0-00:20:00",
+            "nodes"         :   1,
+            "cpus"          :   1,
+            "mpiprocs"      :   1,
+            "mem"           :  "24G",
             "nodetype"      :  "default"
         }
     },
     "init_flag":{
         "run_AOflag"        : false,
-        "AO_flag_strategy"  :  ["vlbi_pipeline/aoflag_strategies/faint_sources.rfis"],
-        "AO_flag_fields"    : [["COSMOS-POINT"]],
+        "AO_flag_strategy"  :  ["VLBI_pipeline/aoflag_strategies/4C.rfis"],
+        "AO_flag_fields"    : [["4C39.25","3C345","J1037+5711"]],
         "flag_edge_chans":{
             "run"           :  true,
-            "edge_chan_flag":  "2%"
+            "edge_chan_flag":  "5%"
         },
         "flag_autocorrs"    :  false,
         "quack_data":{
@@ -128,32 +129,32 @@
             "flag_file"     :  "manual_flagging_bd228a.txt"
         },
         "hpc_options":{
-            "partition"     :  "default",
-            "walltime"      :  "default",
-            "nodes"         :   -1,
-            "cpus"          :   -1,
-            "mpiprocs"      :   -1,
-            "mem"           :    -1,
+            "partition"     :  "Main",
+            "walltime"      :  "0-00:10:00",
+            "nodes"         :   1,
+            "cpus"          :   2,
+            "mpiprocs"      :   1,
+            "mem"           :   "24G",
             "nodetype"      :  "default"
         }
     },
     "fit_autocorrs":{
-        "select_calibrators": ["DA193","3C345"],
+        "select_calibrators": ["default"],
         "interp_bad_solutions": true, 
         "hpc_options":{
-            "partition"     :  "default",
-            "walltime"      :  "default",
-            "nodes"         :   -1,
-            "cpus"          :   -1,
-            "mpiprocs"      :   -1,
-            "mem"           :   -1,
+            "partition"     :  "Main",
+            "walltime"      :  "0-00:15:00",
+            "nodes"         :   1,
+            "cpus"          :   1,
+            "mpiprocs"      :   1,
+            "mem"           :  "4G",
             "nodetype"      :  "default"
         }
     },
     "sub_band_delay":{
-        "select_calibrators": [["3C345,DA193"]],
+        "select_calibrators": [["default"]],
         "time_range"        : [""],
-        "sol_interval"      : ["60s"],
+        "sol_interval"      : ["inf"],
         "min_snr"           : [5.0],
         "fringe_niter"      :  300,
         "do_disp_delays"    :  true,
@@ -164,40 +165,40 @@
             "clip_badtimes" :  0.66
         },       
         "hpc_options":{
-            "partition"     :  "default",
-            "walltime"      :  "default",
-            "nodes"         :   -1,
-            "cpus"          :   -1,
-            "mpiprocs"      :   -1,
-            "mem"           :   -1,
+            "partition"     :  "Main",
+            "walltime"      :  "0-01:00:00",
+            "nodes"         :   1,
+            "cpus"          :   1,
+            "mpiprocs"      :   1,
+            "mem"           :  "24G",
             "nodetype"      :  "default"
         }
     },
     "bandpass_cal":{
         "same_as_sbd_cal"   :  true,
-        "select_calibrators": [["3C345,DA193"]], 
+        "select_calibrators": [["default"]], 
         "time_range"        : [""],
         "bpass_combine"     : "scan",
         "sol_interval"      :  "inf",
         "min_snr"           :  3.0,
         "hpc_options":{
-            "partition"     :  "default",
-            "walltime"      :  "default",
-            "nodes"         :  -1,
-            "cpus"          :  -1,
-            "mpiprocs"      :  -1,
-            "mem"           :  -1,
+            "partition"     :  "Main",
+            "walltime"      :  "0-01:00:00",
+            "nodes"         :  1,
+            "cpus"          :  1,
+            "mpiprocs"      :  1,
+            "mem"           :  "24G",
             "nodetype"      :  "default"
         }
     },
     "phase_referencing":{        
-        "select_calibrators":  [["J1241+602"],["J1234+619"]],
-        "cal_type"          : [[  "f",  "f",  "f",  "p",   "p", "ap", "ap", "ap",  "ap", "f",   "p"], [  "f",  "f",  "f",  "p",   "p", "ap", "ap", "ap",  "ap", "f",   "p"]],   
-        "sol_interval"      : [["inf","inf","inf","inf","1min","inf","inf","inf","1min","inf","1min"], ["inf","inf","inf","inf","inf","inf","inf","inf","inf","inf","inf"]],
-        "combine"           : [["spw","spw",   "",   "",    "","spw",   "",   "", "spw","",    ""],["spw","spw","spw","spw", "spw","spw","spw","spw", "spw","spw","spw"]],
-        "interp_flagged"    : [[ true, true, true, true,  true, true, true, true,  true,  true, true],[ true, true, true, true,  true, true, true, true,  true,  true, true]],
-        "pass_ants"         : [["JB"],[""]],
-        "do_disp_delays"    : false,
+        "select_calibrators":  [["J1037+5711"]],
+        "cal_type"          : [[  "f",  "f",  "f",  "p",   "p", "ap", "ap", "ap",  "ap", "f",   "p"]],   
+        "sol_interval"      : [["inf","inf","inf","inf","1min","inf","inf","inf","1min","inf","1min"]],
+        "combine"           : [["spw","spw",   "",   "",    "","spw",   "",   "", "spw","",    ""]],
+        "interp_flagged"    : [[ true, true, true, true,  true, true, true, true,  true,  true, true]],
+        "pass_ants"         : [[]],
+        "do_disp_delays"    : true,
         "cal_weights"       : true,
         "fringe_niter"      :  300,
         "min_snr"           :  5.0,
@@ -206,12 +207,12 @@
         "masking"           :  "peak",
         "thresholding"      :  "offset",
         "hpc_options":{
-            "partition"     :  "default",
-            "walltime"      :  "1-00:00:00",
-            "nodes"         :    -1,
-            "cpus"          :    -1,
-            "mpiprocs"      :    -1,
-            "mem"           :    -1,
+            "partition"     :  "Main",
+            "walltime"      :  "0-15:00:00",
+            "nodes"         :    1,
+            "cpus"          :    3,
+            "mpiprocs"      :    1,
+            "mem"           :  "24G",
             "nodetype"      :  "default"
         }
     },
@@ -219,7 +220,7 @@
         "flag_target": true,
         "statistical_reweigh":{
                 "run": true,
-                "minsamp"   : 10
+                "minsamp"   : 2
         },
         "weigh_by_ants":{
                 "run": false
@@ -227,41 +228,42 @@
         "backup_caltables"  : true,
         "image_target"      : true,
         "hpc_options":{
-            "partition"     :  "default",
-            "walltime"      :  "default",
-            "nodes"         :    -1,
-            "cpus"          :    -1,
-            "mpiprocs"      :    -1,
-            "mem"           :    -1,
+            "partition"     :  "Main",
+            "walltime"      :  "0-00:20:00",
+            "nodes"         :    1,
+            "cpus"          :    1,
+            "mpiprocs"      :    1,
+            "mem"           :  "10G",
             "nodetype"      :  "default"
         }
     },
     "apply_to_all":{  
-        "target_path"       : "/home/jradcliffe5/scratch/EG078B/data",
-        "target_outpath"    : "/home/jradcliffe5/scratch/EG078B/output",
+        "target_path"       : "/idia/projects/vlbi-lh/evn/EM164/A/raw_uv/targets",
+        "target_outpath"    : "/idia/projects/vlbi-lh/evn/EM164/A/Theo/images_nat",
         "tar_output"        : true,
         "tar_ms_only"       : true,
-        "mppc_parallel"     : false,
+        "mppc_parallel"     : true,
         "pbcor":{
             "run"           : true,
-            "implementation": "uvcorr",
-            "vex_file"      : "eg078b.vix",
-            "pointing_centre"  : ["10h01m22.8650000s","+2d19m28.333s"],
-            "backup_caltables"  : true
+            "implementation"   : "uvcorr",
+            "vex_file"         : "/idia/projects/vlbi-lh/evn/EM164/A/evn_pipeline/em164a.vix",
+            "pointing_map"     : "/idia/projects/vlbi-lh/evn/EM164/pointing_centers.txt",
+            "pointing_centre"  : ["10h46m07.1398000s","+58d17m01.983000s"],
+            "backup_caltables" : true
         },
         "image_target":{
             "run"           : true,
-            "imsize"        : 1024
+            "imsize"        : 5120
         },
         "hpc_options":{
-            "partition"     :  "default",
-            "walltime"      :  "default",
+            "partition"     : "Main",
+            "walltime"      : "0-05:00:00",
             "nodes"         :    1,
             "cpus"          :    1,
             "mpiprocs"      :    1,
-            "mem"           :    "15G",
-            "nodetype"      :  "default",
-            "max_jobs"      : 24
+            "mem"           : "32G",
+            "nodetype"      : "default",
+            "max_jobs"      : 250
         }
     },
     "mssc":{  
@@ -273,14 +275,15 @@
         "interp_flagged"    : [ true, true, true],
         "weigh_by_rms" : true,
         "hpc_options":{
-            "partition"     :  "default",
+            "partition"     :  "Main",
             "walltime"      :  "default",
-            "nodes"         :    -1,
-            "cpus"          :    -1,
-            "mpiprocs"      :    -1,
-            "mem"           :    -1,
+            "nodes"         :    1,
+            "cpus"          :    1,
+            "mpiprocs"      :    1,
+            "mem"           :  "12G",
             "nodetype"      :  "default",
-            "max_jobs"      : 24
+            "max_jobs"      : 50
         }
     }
 }
+
